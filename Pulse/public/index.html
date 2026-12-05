@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pulse — Short-Form Video &amp; Safety Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #09090b;
+      color: #fafafa;
+      overflow-x: hidden;
+    }
+    .snap-feed {
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+    }
+    .snap-feed::-webkit-scrollbar {
+      display: none;
+    }
+    .snap-card {
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+    @keyframes heartPop {
+      0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+      30% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; }
+      100% { transform: translate(-50%, -65%) scale(1.5); opacity: 0; }
+    }
+    .heart-burst {
+      animation: heartPop 0.7s ease-out forwards;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur border-b border-zinc-800/80 px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-rose-500 via-fuchsia-500 to-cyan-400 flex items-center justify-center shrink-0 shadow-lg shadow-rose-500/20">
+        <i data-lucide="zap" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-extrabold tracking-tight text-lg text-white truncate">Pulse</span>
+      <span id="sessionTimerBadge" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">
+        <i data-lucide="clock" class="w-3 h-3 text-cyan-400"></i>
+        <span id="sessionTimerText">00:00</span>
+      </span>
+    </div>
+
+    <!-- Desktop / Tablet Primary Nav -->
+    <nav class="hidden md:flex items-center gap-1 bg-zinc-900/90 p-1 rounded-xl border border-zinc-800">
+      <button data-tab="feed" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Feed
+      </button>
+      <button data-tab="discover" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <i data-lucide="search" class="w-3.5 h-3.5"></i> Discover
+      </button>
+      <button data-tab="create" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <i data-lucide="plus-square" class="w-3.5 h-3.5"></i> Studio
+      </button>
+      <button data-tab="live" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <i data-lucide="radio" class="w-3.5 h-3.5"></i> Live
+      </button>
+      <button data-tab="stack" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <i data-lucide="layers" class="w-3.5 h-3.5"></i> Tech Stack
+      </button>
+    </nav>
+
+    <!-- Right Controls: Safety + Auth -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="openSafetyBtn" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-emerald-400 flex items-center gap-1.5 transition" title="Safety &amp; Privacy Center">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Safety</span>
+      </button>
+      <button id="soundToggleBtn" class="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition" title="Toggle Audio">
+        <i id="soundIcon" data-lucide="volume-x" class="w-4 h-4"></i>
+      </button>
+      <div id="authHeaderSlot" class="flex items-center gap-2"></div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 sm:px-5 pt-3 pb-20 md:pb-6">
+
+    <!-- VIEW: FEED -->
+    <section id="view-feed" class="app-view flex-1 flex flex-col items-center">
+      <div class="flex items-center justify-between w-full max-w-md mb-2.5">
+        <div class="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+          <button id="feedForYouBtn" class="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500 text-white transition">For You</button>
+          <button id="feedFollowingBtn" class="px-3 py-1 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Following</button>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-zinc-400">
+          <span id="safeModePill" class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">Safe Mode On</span>
+        </div>
+      </div>
+
+      <!-- 9:16 Vertical Snap Feed Container -->
+      <div id="feedContainer" class="snap-feed w-full max-w-md h-[calc(100vh-11.5rem)] min-h-[460px] max-h-[720px] overflow-y-scroll rounded-2xl border border-zinc-800 bg-zinc-900 relative shadow-2xl">
+        <!-- Video cards injected by JS -->
+      </div>
+    </section>
+
+    <!-- VIEW: DISCOVER / SEARCH & RECOMMENDATIONS -->
+    <section id="view-discover" class="app-view hidden space-y-5">
+      <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h1 class="text-lg font-bold text-white">Search &amp; Recommendations</h1>
+            <p class="text-xs text-zinc-400">Powered by <span id="discoverEngineLabel" class="text-cyan-400 font-medium">Algolia + Pinecone</span></p>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="discoverSearchInput" type="text" placeholder="Search #tags, @creators, topics..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500" />
+          </div>
+        </div>
+        <div id="trendingTagsContainer" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div id="discoverGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- VIEW: CREATE / IN-APP VIDEO EDITOR & AR FILTERS -->
+    <section id="view-create" class="app-view hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Preview Canvas -->
+        <div class="lg:col-span-5 flex flex-col items-center">
+          <div class="w-full max-w-[320px] aspect-[9/16] rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-950 relative shadow-2xl">
+            <canvas id="studioCanvas" width="360" height="640" class="w-full h-full block"></canvas>
+            <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[11px] font-semibold text-cyan-300 border border-cyan-400/30">
+              AR: <span id="activeFilterLabel">Neon Halo</span>
+            </div>
+            <div class="absolute top-3 right-3 px-2 py-1 rounded-full bg-black/60 backdrop-blur text-[11px] font-semibold text-zinc-200 border border-zinc-700">
+              <span id="studioSpeedLabel">1.0x</span>
+            </div>
+            <div id="studioCaptionPreview" class="absolute bottom-4 left-3 right-3 text-xs font-medium text-white bg-black/50 backdrop-blur rounded-xl p-2.5 border border-white/10">
+              Your caption preview appears here...
+            </div>
+          </div>
+        </div>
+
+        <!-- Editor & AR Controls -->
+        <div class="lg:col-span-7 bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-white">In-App Video Editor &amp; AR Studio</h2>
+              <p class="text-xs text-zinc-400">Active SDK: <span id="studioEngineLabel" class="text-rose-400 font-medium">Banuba / IMG.LY + Snap Camera Kit</span></p>
+            </div>
+          </div>
+
+          <!-- AR Face Filter Selector -->
+          <div>
+            <label class="block text-xs font-semibold text-zinc-300 mb-2">AR Face Filter</label>
+            <div id="arFilterButtons" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+          </div>
+
+          <!-- Video Trim & Speed -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-semibold text-zinc-300">Trim Duration</span>
+                <span id="trimValueText" class="text-cyan-400 font-semibold">15s</span>
+              </div>
+              <input id="trimSlider" type="range" min="5" max="60" value="15" class="w-full accent-rose-500" />
+            </div>
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-semibold text-zinc-300">Playback Speed</span>
+                <span id="speedValueText" class="text-cyan-400 font-semibold">1.0x</span>
+              </div>
+              <input id="speedSlider" type="range" min="0.5" max="2" step="0.25" value="1" class="w-full accent-rose-500" />
+            </div>
+          </div>
+
+          <!-- Caption, Tags & Safety Flag -->
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Caption</label>
+              <input id="studioCaptionInput" type="text" maxlength="140" placeholder="Describe your clip..." class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Hashtags</label>
+                <input id="studioTagsInput" type="text" value="#pulse #creative #ar" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Soundtrack Beat</label>
+                <select id="studioBeatSelect" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-rose-500">
+                  <option value="synth">Neon Synthwave (118 BPM)</option>
+                  <option value="lofi">Chill Lo-Fi (85 BPM)</option>
+                  <option value="trap">Pulse Trap (140 BPM)</option>
+                </select>
+              </div>
+            </div>
+            <label class="flex items-center gap-2.5 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
+              <input id="studioSensitiveCheck" type="checkbox" class="rounded accent-rose-500 w-4 h-4" />
+              <span class="text-xs text-zinc-300">Mark as sensitive / 18+ content (triggers Safe Mode warning gate)</span>
+            </label>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-1">
+            <button id="publishClipBtn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-fuchsia-600 hover:opacity-95 text-sm font-semibold text-white shadow-lg shadow-rose-500/20 flex items-center gap-2 transition">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i> Publish to Feed
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: LIVE STREAMING & CHAT -->
+    <section id="view-live" class="app-view hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden relative aspect-video lg:aspect-auto lg:h-[520px]">
+          <canvas id="liveCanvas" width="720" height="480" class="w-full h-full object-cover block"></canvas>
+          <div class="absolute top-3 left-3 flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> LIVE
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-xs font-medium text-zinc-200 flex items-center gap-1">
+              <i data-lucide="eye" class="w-3.5 h-3.5 text-cyan-400"></i> <span id="liveViewerCount">1,284</span>
+            </span>
+          </div>
+          <div class="absolute top-3 right-3 flex items-center gap-2">
+            <button id="reportLiveBtn" class="px-2.5 py-1 rounded-full bg-black/60 hover:bg-rose-600/80 backdrop-blur text-xs font-medium text-zinc-200 flex items-center gap-1 transition">
+              <i data-lucide="flag" class="w-3.5 h-3.5"></i> Report Stream
+            </button>
+          </div>
+          <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between bg-black/55 backdrop-blur rounded-xl px-3 py-2 border border-white/10">
+            <div>
+              <p class="text-xs font-bold text-white">@aria_creates — Late Night Synth &amp; AR Jam</p>
+              <p class="text-[11px] text-zinc-300">Transport: <span id="liveEngineLabel" class="text-cyan-400">Agora + Stream</span></p>
+            </div>
+            <button id="liveLikeBtn" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="heart" class="w-3.5 h-3.5"></i> <span id="liveLikesCount">4.2k</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Chat + Moderation -->
+        <div class="lg:col-span-5 bg-zinc-900/80 border border-zinc-800 rounded-2xl flex flex-col h-[520px]">
+          <div class="p-3.5 border-b border-zinc-800 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="message-square" class="w-4 h-4 text-cyan-400"></i> Live Chat
+            </h3>
+            <label class="flex items-center gap-1.5 text-xs text-zinc-400 cursor-pointer">
+              <input id="slowModeToggle" type="checkbox" class="accent-cyan-400 rounded" />
+              Slow Mode
+            </label>
+          </div>
+          <div id="liveChatMessages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs"></div>
+          <form id="liveChatForm" class="p-3 border-t border-zinc-800 flex gap-2">
+            <input id="liveChatInput" type="text" placeholder="Say something nice (filtered by Safety)..." class="flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-400" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-zinc-950 font-semibold text-xs transition">Send</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: TECH STACK & ARCHITECTURE MATRIX -->
+    <section id="view-stack" class="app-view hidden space-y-5">
+      <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-lg font-bold text-white">5-Layer Architecture Configurator</h1>
+            <p class="text-xs text-zinc-400">Compare and toggle each layer between Paid / Managed (Faster Launch) and Open-Source / Self-Hosted (Lower Ongoing Cost).</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="presetPaidBtn" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition">All Paid (Fast Launch)</button>
+            <button id="presetOpenBtn" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition">All Open-Source (Low Cost)</button>
+            <button id="presetHybridBtn" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition">Hybrid Mix</button>
+          </div>
+        </div>
+
+        <!-- Summary Metrics -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5">
+            <p class="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Estimated Launch Speed</p>
+            <p id="stackSpeedMetric" class="text-lg font-bold text-rose-400 mt-0.5">2–4 Weeks (Managed)</p>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5">
+            <p class="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Ongoing Infra Cost Profile</p>
+            <p id="stackCostMetric" class="text-lg font-bold text-amber-400 mt-0.5">Usage-Based / Higher</p>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5">
+            <p class="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Selected Mix</p>
+            <p id="stackMixMetric" class="text-lg font-bold text-cyan-400 mt-0.5">5 Managed / 0 Self-Hosted</p>
+          </div>
+        </div>
+
+        <!-- 5 Layer Cards -->
+        <div id="stackLayersContainer" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: PROFILE -->
+    <section id="view-profile" class="app-view hidden space-y-5">
+      <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div id="profileAvatar" class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-rose-500 to-cyan-400 flex items-center justify-center text-2xl font-extrabold text-white">P</div>
+          <div>
+            <h2 id="profileName" class="text-lg font-bold text-white">Guest User</h2>
+            <p id="profileHandle" class="text-xs text-zinc-400">@guest</p>
+            <div class="flex items-center gap-4 mt-2 text-xs text-zinc-300">
+              <span><strong id="profilePostsCount" class="text-white">0</strong> Posts</span>
+              <span><strong id="profileSavedCount" class="text-white">0</strong> Saved</span>
+              <span><strong id="profileBlockedCount" class="text-white">0</strong> Blocked</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="profileSafetyBtn" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition">
+            <i data-lucide="shield-check" class="w-4 h-4"></i> Safety Center
+          </button>
+          <button id="profileAuthBtn" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-xs font-semibold text-white flex items-center gap-1.5 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i> Log Out
+          </button>
+        </div>
+      </div>
+      <div id="profileClipsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-zinc-950/95 backdrop-blur border-t border-zinc-800 px-2 py-1.5 flex items-center justify-around">
+    <button data-tab="feed" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-semibold">
+      <i data-lucide="play-circle" class="w-4 h-4"></i> Feed
+    </button>
+    <button data-tab="discover" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-semibold">
+      <i data-lucide="search" class="w-4 h-4"></i> Discover
+    </button>
+    <button data-tab="create" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-semibold">
+      <i data-lucide="plus-square" class="w-4 h-4"></i> Studio
+    </button>
+    <button data-tab="live" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-semibold">
+      <i data-lucide="radio" class="w-4 h-4"></i> Live
+    </button>
+    <button data-tab="stack" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-semibold">
+      <i data-lucide="layers" class="w-4 h-4"></i> Stack
+    </button>
+  </nav>
+
+  <!-- MODAL: AUTH (LOG IN / SIGN UP) -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="authModalTitle" class="text-lg font-bold text-white">Log in to Pulse</h3>
+        <button id="closeAuthModalBtn" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="flex gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+        <button id="switchLoginTab" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-white">Log In</button>
+        <button id="switchSignupTab" class="flex-1 py-1.5 rounded-lg text-xs font-semibold text-zinc-400">Sign Up</button>
+      </div>
+      <form id="authForm" class="space-y-3">
+        <div id="signupNameGroup" class="hidden">
+          <label class="block text-xs font-medium text-zinc-300 mb-1">Display Name</label>
+          <input id="authDisplayName" type="text" placeholder="e.g. Riya Sharma" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-rose-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1">Username or Email</label>
+          <input id="authEmail" type="text" required placeholder="you@example.com" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-rose-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1">Password</label>
+          <input id="authPassword" type="password" required minlength="6" placeholder="Minimum 6 characters" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-rose-500" />
+        </div>
+        <button type="submit" id="authSubmitBtn" class="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-sm font-semibold text-white transition">Log In</button>
+      </form>
+      <button id="demoLoginBtn" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 transition">
+        Quick Demo Login (@alex_creator)
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: SAFETY & PRIVACY CENTER -->
+  <div id="safetyModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg max-h-[88vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+          <h3 class="text-lg font-bold text-white">Safety &amp; Privacy Center</h3>
+        </div>
+        <button id="closeSafetyModalBtn" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <!-- Safe Mode & 2FA -->
+      <div class="space-y-3">
+        <label class="flex items-center justify-between p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
+          <div>
+            <p class="text-sm font-semibold text-white">Safe Mode (Restricted Content Gate)</p>
+            <p class="text-xs text-zinc-400">Requires age/content confirmation before showing sensitive clips.</p>
+          </div>
+          <input id="safeModeCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500" />
+        </label>
+
+        <label class="flex items-center justify-between p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer">
+          <div>
+            <p class="text-sm font-semibold text-white">Two-Factor Authentication (2FA)</p>
+            <p class="text-xs text-zinc-400">Require verification code on new device sign-ins.</p>
+          </div>
+          <input id="twoFactorCheckbox" type="checkbox" class="w-4 h-4 accent-emerald-500" />
+        </label>
+
+        <div class="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-white">Daily Screen Time Limit</p>
+            <p class="text-xs text-zinc-400">Shows a break reminder once reached.</p>
+          </div>
+          <select id="screenLimitSelect" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white">
+            <option value="15">15 min</option>
+            <option value="30" selected>30 min</option>
+            <option value="60">60 min</option>
+            <option value="0">Off</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Comment Keyword Filter -->
+      <div class="space-y-2">
+        <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Comment Keyword Filter</p>
+        <form id="addKeywordForm" class="flex gap-2">
+          <input id="keywordInput" type="text" placeholder="Add blocked word (e.g. spam, scam)..." class="flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-emerald-500" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold">Add</button>
+        </form>
+        <div id="blockedKeywordsList" class="flex flex-wrap gap-1.5 pt-1"></div>
+      </div>
+
+      <!-- Blocked Accounts -->
+      <div class="space-y-2">
+        <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Blocked Accounts</p>
+        <div id="blockedUsersList" class="space-y-1.5 text-xs"></div>
+      </div>
+
+      <!-- Reports Log -->
+      <div class="space-y-2">
+        <p class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Submitted Moderation Reports (<span id="reportsCountLabel">0</span>)</p>
+        <div id="reportsHistoryList" class="space-y-1.5 text-xs text-zinc-400"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REPORT CONTENT -->
+  <div id="reportModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="flag" class="w-4 h-4 text-rose-500"></i> Report Content
+        </h3>
+        <button id="closeReportModalBtn" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p id="reportTargetText" class="text-xs text-zinc-400"></p>
+      <div id="reportReasonsList" class="space-y-1.5"></div>
+      <button id="submitReportBtn" class="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-xs font-semibold text-white transition">Submit Report &amp; Hide</button>
+    </div>
+  </div>
+
+  <!-- MODAL: COMMENTS DRAWER -->
+  <div id="commentsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-t-2xl sm:rounded-2xl w-full max-w-md h-[70vh] flex flex-col shadow-2xl">
+      <div class="p-4 border-b border-zinc-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Comments (<span id="commentsDrawerCount">0</span>)</h3>
+        <button id="closeCommentsBtn" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="commentsDrawerList" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs"></div>
+      <form id="commentSubmitForm" class="p-3 border-t border-zinc-800 flex gap-2">
+        <input id="commentInput" type="text" placeholder="Add a comment..." class="flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-rose-500" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-xs font-semibold text-white">Post</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed bottom-16 md:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastMsg" class="px-4 py-2.5 rounded-xl bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white shadow-xl"></div>
+  </div>
+
+  <script>
+    // ---------- STATE & STORAGE ----------
+    const STORAGE_KEY = 'pulse_social_state_v1';
+
+    const STACK_LAYERS = [
+      {
+        id: 'streaming',
+        layer: 'Video Streaming & Transcoding',
+        paid: 'Mux, Cloudflare Stream, AWS MediaConvert',
+        open: 'FFmpeg + Nginx-RTMP + MinIO (self-hosted S3)',
+        paidNote: 'Instant HLS adaptive bitrate & global CDN.',
+        openNote: 'Zero per-minute transcoding fees; manage your own workers.'
+      },
+      {
+        id: 'editor',
+        layer: 'In-App Video Editor',
+        paid: 'Banuba Video Editor SDK, IMG.LY VideoEditor SDK',
+        open: 'FFmpegKit (mobile wrapper for custom UI/trimming)',
+        paidNote: 'Drop-in timeline, stickers, & export UI in days.',
+        openNote: 'Full control over custom mobile UI with no SDK license.'
+      },
+      {
+        id: 'ar',
+        layer: 'AR Face Filters',
+        paid: 'Snap Camera Kit, DeepAR, Banuba Face AR',
+        open: 'Google ML Kit + ARKit / ARCore + OpenGL / Metal',
+        paidNote: 'Pre-built 3D masks & creator lens ecosystem.',
+        openNote: 'Native face mesh tracking with custom shaders.'
+      },
+      {
+        id: 'live',
+        layer: 'Live Streaming & Chat',
+        paid: 'Agora, ZEGOCLOUD, Stream (GetStream.io)',
+        open: 'WebRTC + LiveKit (open-source) + Socket.io',
+        paidNote: 'Global ultra-low-latency edge & moderated chat APIs.',
+        openNote: 'Self-hosted SFU media rooms and WebSocket chat.'
+      },
+      {
+        id: 'search',
+        layer: 'Search & Recommendations',
+        paid: 'Algolia + Pinecone (managed vector DB)',
+        open: 'OpenSearch / Elasticsearch + Milvus or Qdrant',
+        paidNote: 'Sub-20ms typo-tolerant search + vector similarity.',
+        openNote: 'Self-hosted hybrid keyword + embedding ranking.'
+      }
+    ];
+
+    const AR_FILTERS = [
+      { id: 'neon', name: 'Neon Halo', color: '#22d3ee' },
+      { id: 'cyber', name: 'Cyber Visor', color: '#f43f5e' },
+      { id: 'retro', name: 'Retro VHS', color: '#f59e0b' },
+      { id: 'sparkle', name: 'Sparkle Aura', color: '#a855f7' },
+      { id: 'clean', name: 'Clean', color: '#a1a1aa' }
+    ];
+
+    const REPORT_REASONS = [
+      'Spam or misleading',
+      'Harassment or bullying',
+      'Hate speech or symbols',
+      'Nudity or 18+ content',
+      'Dangerous acts or self-harm',
+      'Copyright infringement'
+    ];
+
+    const DEFAULT_CLIPS = [
+      {
+        id: 'c1',
+        author: 'Aria Vance',
+        handle: '@aria_creates',
+        caption: 'Midnight rooftop synth jam with Cyber Visor AR',
+        tags: ['#synthwave', '#ar', '#music'],
+        filter: 'cyber',
+        beat: 'synth',
+        likes: 1420,
+        liked: false,
+        saved: false,
+        following: true,
+        sensitive: false,
+        revealed: false,
+        palette: ['#f43f5e', '#7c3aed'],
+        comments: [
+          { id: 'cm1', user: '@dev_kiran', text: 'The AR visor tracking is super clean!' },
+          { id: 'cm2', user: '@maya_vfx', text: 'Drop the synth patch please' }
+        ]
+      },
+      {
+        id: 'c2',
+        author: 'Kiran Dev',
+        handle: '@kiran_builds',
+        caption: 'Testing low-latency HLS vs WebRTC on mobile 5G',
+        tags: ['#tech', '#streaming', '#dev'],
+        filter: 'neon',
+        beat: 'trap',
+        likes: 892,
+        liked: false,
+        saved: true,
+        following: false,
+        sensitive: false,
+        revealed: false,
+        palette: ['#06b6d4', '#3b82f6'],
+        comments: [
+          { id: 'cm3', user: '@sam_ops', text: 'LiveKit + MinIO has been rock solid for us.' }
+        ]
+      },
+      {
+        id: 'c3',
+        author: 'Nova Stunts',
+        handle: '@nova_parkour',
+        caption: 'Urban rooftop jump sequence — Safe Mode gated clip',
+        tags: ['#parkour', '#stunts', '#extreme'],
+        filter: 'retro',
+        beat: 'lofi',
+        likes: 2310,
+        liked: false,
+        saved: false,
+        following: false,
+        sensitive: true,
+        revealed: false,
+        palette: ['#f59e0b', '#ef4444'],
+        comments: [
+          { id: 'cm4', user: '@alex_creator', text: 'Glad this has a content warning gate!' }
+        ]
+      }
+    ];
+
+    let state = {
+      user: { name: 'Alex Rivera', handle: '@alex_creator', email: 'alex@pulse.app' },
+      activeTab: 'feed',
+      feedFilter: 'foryou',
+      soundOn: false,
+      safeMode: true,
+      twoFactor: false,
+      screenLimitMin: 30,
+      sessionSeconds: 0,
+      blockedKeywords: ['scam', 'spam', 'hate'],
+      blockedUsers: [],
+      reports: [],
+      clips: JSON.parse(JSON.stringify(DEFAULT_CLIPS)),
+      stackChoice: {
+        streaming: 'paid',
+        editor: 'paid',
+        ar: 'paid',
+        live: 'paid',
+        search: 'paid'
+      },
+      studio: {
+        filter: 'neon',
+        trim: 15,
+        speed: 1.0,
+        beat: 'synth',
+        caption: '',
+        tags: '#pulse #creative #ar',
+        sensitive: false
+      },
+      live: {
+        likes: 4200,
+        viewers: 1284,
+        slowMode: false,
+        lastSentAt: 0,
+        messages: [
+          { user: '@kiran_builds', text: 'Audio is crystal clear!' },
+          { user: '@maya_vfx', text: 'Love the neon shader effect' }
+        ]
+      }
+    };
+
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        state = { ...state, ...parsed };
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          user: state.user,
+          safeMode: state.safeMode,
+          twoFactor: state.twoFactor,
+          screenLimitMin: state.screenLimitMin,
+          blockedKeywords: state.blockedKeywords,
+          blockedUsers: state.blockedUsers,
+          reports: state.reports,
+          clips: state.clips,
+          stackChoice: state.stackChoice
+        }));
+      } catch (e) {}
+    }
+
+    // ---------- HELPERS ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const txt = document.getElementById('toastMsg');
+      txt.textContent = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('opacity-0'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function filterSafeText(text) {
+      let out = text;
+      state.blockedKeywords.forEach(kw => {
+        if (!kw) return;
+        const re = new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+        out = out.replace(re, '***');
+      });
+      return out;
+    }
+
+    function requireAuth(actionLabel) {
+      if (state.user) return true;
+      showToast('Please log in to ' + actionLabel);
+      openAuthModal('login');
+      return false;
+    }
+
+    // ---------- AUDIO ENGINE (WEB AUDIO API) ----------
+    let audioCtx = null;
+    let beatInterval = null;
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      const icon = document.getElementById('soundIcon');
+      icon.setAttribute('data-lucide', state.soundOn ? 'volume-2' : 'volume-x');
+      lucide.createIcons();
+      if (state.soundOn) {
+        startBeat();
+        showToast('Audio enabled');
+      } else {
+        stopBeat();
+        showToast('Audio muted');
+      }
+    }
+
+    function startBeat() {
+      stopBeat();
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        let step = 0;
+        beatInterval = setInterval(() => {
+          if (!state.soundOn || !audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const notes = [110, 146.83, 164.81, 220];
+          osc.type = step % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.value = notes[step % notes.length];
+          gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.23);
+          step++;
+        }, 420);
+      } catch (e) {}
+    }
+
+    function stopBeat() {
+      if (beatInterval) {
+        clearInterval(beatInterval);
+        beatInterval = null;
+      }
+    }
+
+    // ---------- NAVIGATION ----------
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById('view-' + tab);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('bg-zinc-800', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-zinc-400', !active);
+      });
+
+      if (tab === 'feed') renderFeed();
+      if (tab === 'discover') renderDiscover();
+      if (tab === 'create') renderStudioControls();
+      if (tab === 'live') renderLiveChat();
+      if (tab === 'stack') renderStack();
+      if (tab === 'profile') renderProfile();
+      lucide.createIcons();
+    }
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // ---------- AUTH HEADER & MODAL ----------
+    let authMode = 'login';
+    function renderAuthHeader() {
+      const slot = document.getElementById('authHeaderSlot');
+      if (state.user) {
+        slot.innerHTML = `
+          <button id="headerProfileBtn" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-white flex items-center gap-1.5 transition">
+            <span class="w-5 h-5 rounded-full bg-rose-500 flex items-center justify-center text-[10px] font-bold">${escapeHtml(state.user.name.charAt(0).toUpperCase())}</span>
+            <span class="hidden sm:inline">${escapeHtml(state.user.handle)}</span>
+          </button>
+          <button id="headerLogoutBtn" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-rose-500/20 border border-zinc-800 hover:border-rose-500/40 text-xs font-medium text-zinc-300 hover:text-rose-300 flex items-center gap-1 transition" title="Log Out">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Log Out</span>
+          </button>
+        `;
+        document.getElementById('headerProfileBtn').addEventListener('click', () => switchTab('profile'));
+        document.getElementById('headerLogoutBtn').addEventListener('click', handleLogout);
+      } else {
+        slot.innerHTML = `
+          <button id="headerLoginBtn" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-xs font-semibold text-white flex items-center gap-1.5 transition">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Log In
+          </button>
+        `;
+        document.getElementById('headerLoginBtn').addEventListener('click', () => openAuthModal('login'));
+      }
+      lucide.createIcons();
+    }
+
+    function openAuthModal(mode = 'login') {
+      authMode = mode;
+      const modal = document.getElementById('authModal');
+      const isSignup = mode === 'signup';
+      document.getElementById('authModalTitle').textContent = isSignup ? 'Create Pulse Account' : 'Log in to Pulse';
+      document.getElementById('signupNameGroup').classList.toggle('hidden', !isSignup);
+      document.getElementById('authSubmitBtn').textContent = isSignup ? 'Sign Up' : 'Log In';
+      document.getElementById('switchLoginTab').className = !isSignup ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-white' : 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-zinc-400';
+      document.getElementById('switchSignupTab').className = isSignup ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-white' : 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-zinc-400';
+      modal.classList.remove('hidden');
+    }
+
+    function handleLogout() {
+      state.user = null;
+      saveState();
+      renderAuthHeader();
+      if (state.activeTab === 'profile') renderProfile();
+      showToast('Logged out safely');
+      openAuthModal('login');
+    }
+
+    document.getElementById('closeAuthModalBtn').addEventListener('click', () => document.getElementById('authModal').classList.add('hidden'));
+    document.getElementById('switchLoginTab').addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('switchSignupTab').addEventListener('click', () => openAuthModal('signup'));
+    document.getElementById('demoLoginBtn').addEventListener('click', () => {
+      state.user = { name: 'Alex Rivera', handle: '@alex_creator', email: 'alex@pulse.app' };
+      saveState();
+      renderAuthHeader();
+      if (state.activeTab === 'profile') renderProfile();
+      document.getElementById('authModal').classList.add('hidden');
+      showToast('Logged in as @alex_creator');
+    });
+
+    document.getElementById('authForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      const nameInput = document.getElementById('authDisplayName').value.trim();
+      const base = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') || 'creator';
+      state.user = {
+        name: authMode === 'signup' && nameInput ? nameInput : base,
+        handle: '@' + base.toLowerCase(),
+        email
+      };
+      saveState();
+      renderAuthHeader();
+      if (state.activeTab === 'profile') renderProfile();
+      document.getElementById('authModal').classList.add('hidden');
+      showToast('Welcome, ' + state.user.handle);
+    });
+
+    // ---------- FEED & CANVAS VIDEO RENDERER ----------
+    function getVisibleClips() {
+      return state.clips.filter(c => {
+        if (state.blockedUsers.includes(c.handle)) return false;
+        if (state.feedFilter === 'following' && !c.following) return false;
+        return true;
+      });
+    }
+
+    function renderFeed() {
+      const container = document.getElementById('feedContainer');
+      const list = getVisibleClips();
+      document.getElementById('safeModePill').textContent = state.safeMode ? 'Safe Mode On' : 'Safe Mode Off';
+      document.getElementById('safeModePill').className = state.safeMode
+        ? 'px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium'
+        : 'px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700 font-medium';
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center p-6 text-center space-y-3">
+            <i data-lucide="video-off" class="w-10 h-10 text-zinc-600"></i>
+            <p class="text-sm font-semibold text-zinc-300">No clips match this filter</p>
+            <p class="text-xs text-zinc-500">Switch to For You or create a new clip in Studio.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = list.map(clip => {
+        const gated = state.safeMode && clip.sensitive && !clip.revealed;
+        return `
+          <div class="snap-card relative w-full h-full flex flex-col justify-end overflow-hidden select-none" data-clip-id="${clip.id}">
+            <canvas class="feed-canvas absolute inset-0 w-full h-full" data-clip-id="${clip.id}" width="360" height="640"></canvas>
+
+            ${gated ? `
+              <div class="absolute inset-0 z-20 bg-zinc-950/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-3">
+                <div class="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
+                  <i data-lucide="alert-triangle" class="w-6 h-6 text-amber-400"></i>
+                </div>
+                <p class="text-sm font-bold text-white">Sensitive / 18+ Content Gate</p>
+                <p class="text-xs text-zinc-400">Safe Mode flagged this clip (${escapeHtml(clip.handle)}). Confirm to view.</p>
+                <button data-reveal-clip="${clip.id}" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white transition">View Anyway</button>
+              </div>
+            ` : ''}
+
+            <!-- Right Action Rail -->
+            <div class="absolute right-3 bottom-20 z-10 flex flex-col items-center gap-4">
+              <button data-like-clip="${clip.id}" class="flex flex-col items-center gap-1 group">
+                <div class="w-10 h-10 rounded-full bg-black/50 backdrop-blur flex items-center justify-center border border-white/10 ${clip.liked ? 'text-rose-500' : 'text-white'}">
+                  <i data-lucide="heart" class="w-5 h-5 ${clip.liked ? 'fill-rose-500' : ''}"></i>
+                </div>
+                <span class="text-[11px] font-semibold text-white">${clip.likes}</span>
+              </button>
+              <button data-comment-clip="${clip.id}" class="flex flex-col items-center gap-1">
+                <div class="w-10 h-10 rounded-full bg-black/50 backdrop-blur flex items-center justify-center border border-white/10 text-white">
+                  <i data-lucide="message-circle" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-semibold text-white">${clip.comments.length}</span>
+              </button>
+              <button data-save-clip="${clip.id}" class="flex flex-col items-center gap-1">
+                <div class="w-10 h-10 rounded-full bg-black/50 backdrop-blur flex items-center justify-center border border-white/10 ${clip.saved ? 'text-amber-400' : 'text-white'}">
+                  <i data-lucide="bookmark" class="w-5 h-5 ${clip.saved ? 'fill-amber-400' : ''}"></i>
+                </div>
+                <span class="text-[11px] font-semibold text-white">${clip.saved ? 'Saved' : 'Save'}</span>
+              </button>
+              <button data-share-clip="${clip.id}" class="flex flex-col items-center gap-1">
+                <div class="w-10 h-10 rounded-full bg-black/50 backdrop-blur flex items-center justify-center border border-white/10 text-white">
+                  <i data-lucide="share-2" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[11px] font-semibold text-white">Share</span>
+              </button>
+              <button data-report-clip="${clip.id}" class="flex flex-col items-center gap-1" title="Report Clip">
+                <div class="w-10 h-10 rounded-full bg-black/50 backdrop-blur flex items-center justify-center border border-white/10 text-rose-300">
+                  <i data-lucide="flag" class="w-4 h-4"></i>
+                </div>
+              </button>
+            </div>
+
+            <!-- Bottom Metadata -->
+            <div class="relative z-10 p-4 bg-gradient-to-t from-black/90 via-black/45 to-transparent space-y-1.5 pr-16">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-bold text-white">${escapeHtml(clip.handle)}</span>
+                <button data-follow-clip="${clip.id}" class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${clip.following ? 'bg-zinc-800 text-zinc-300' : 'bg-rose-500 text-white'}">
+                  ${clip.following ? 'Following' : 'Follow'}
+                </button>
+                <button data-block-user="${escapeHtml(clip.handle)}" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-black/50 text-zinc-300 hover:text-rose-300 border border-white/10">
+                  Block
+                </button>
+              </div>
+              <p class="text-xs text-zinc-100 leading-snug">${escapeHtml(clip.caption)}</p>
+              <p class="text-[11px] text-cyan-300 font-medium">${clip.tags.map(escapeHtml).join(' ')} · AR: ${escapeHtml(clip.filter)}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // Event delegation on feedContainer
+    document.getElementById('feedContainer').addEventListener('click', e => {
+      const revealBtn = e.target.closest('[data-reveal-clip]');
+      if (revealBtn) {
+        const clip = state.clips.find(c => c.id === revealBtn.dataset.revealClip);
+        if (clip) { clip.revealed = true; renderFeed(); }
+        return;
+      }
+
+      const likeBtn = e.target.closest('[data-like-clip]');
+      if (likeBtn) {
+        if (!requireAuth('like clips')) return;
+        const clip = state.clips.find(c => c.id === likeBtn.dataset.likeClip);
+        if (clip) {
+          clip.liked = !clip.liked;
+          clip.likes += clip.liked ? 1 : -1;
+          saveState();
+          renderFeed();
+        }
+        return;
+      }
+
+      const saveBtn = e.target.closest('[data-save-clip]');
+      if (saveBtn) {
+        if (!requireAuth('save clips')) return;
+        const clip = state.clips.find(c => c.id === saveBtn.dataset.saveClip);
+        if (clip) {
+          clip.saved = !clip.saved;
+          saveState();
+          renderFeed();
+          showToast(clip.saved ? 'Saved to bookmarks' : 'Removed from bookmarks');
+        }
+        return;
+      }
+
+      const followBtn = e.target.closest('[data-follow-clip]');
+      if (followBtn) {
+        if (!requireAuth('follow creators')) return;
+        const clip = state.clips.find(c => c.id === followBtn.dataset.followClip);
+        if (clip) {
+          clip.following = !clip.following;
+          saveState();
+          renderFeed();
+        }
+        return;
+      }
+
+      const shareBtn = e.target.closest('[data-share-clip]');
+      if (shareBtn) {
+        const url = 'https://pulse.app/clip/' + shareBtn.dataset.shareClip;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+        } catch (err) {}
+        showToast('Clip link copied');
+        return;
+      }
+
+      const commentBtn = e.target.closest('[data-comment-clip]');
+      if (commentBtn) {
+        openCommentsDrawer(commentBtn.dataset.commentClip);
+        return;
+      }
+
+      const reportBtn = e.target.closest('[data-report-clip]');
+      if (reportBtn) {
+        openReportModal('clip', reportBtn.dataset.reportClip);
+        return;
+      }
+
+      const blockBtn = e.target.closest('[data-block-user]');
+      if (blockBtn) {
+        if (!requireAuth('block accounts')) return;
+        const handle = blockBtn.dataset.blockUser;
+        if (!state.blockedUsers.includes(handle)) {
+          state.blockedUsers.push(handle);
+          saveState();
+          renderFeed();
+          showToast('Blocked ' + handle);
+        }
+      }
+    });
+
+    document.getElementById('feedForYouBtn').addEventListener('click', () => {
+      state.feedFilter = 'foryou';
+      document.getElementById('feedForYouBtn').className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500 text-white transition';
+      document.getElementById('feedFollowingBtn').className = 'px-3 py-1 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+      renderFeed();
+    });
+
+    document.getElementById('feedFollowingBtn').addEventListener('click', () => {
+      state.feedFilter = 'following';
+      document.getElementById('feedFollowingBtn').className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500 text-white transition';
+      document.getElementById('feedForYouBtn').className = 'px-3 py-1 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+      renderFeed();
+    });
+
+    // ---------- COMMENTS DRAWER ----------
+    let activeCommentClipId = null;
+    function openCommentsDrawer(clipId) {
+      activeCommentClipId = clipId;
+      renderCommentsDrawer();
+      document.getElementById('commentsModal').classList.remove('hidden');
+    }
+
+    function renderCommentsDrawer() {
+      const clip = state.clips.find(c => c.id === activeCommentClipId);
+      if (!clip) return;
+      document.getElementById('commentsDrawerCount').textContent = clip.comments.length;
+      const listEl = document.getElementById('commentsDrawerList');
+      listEl.innerHTML = clip.comments.length === 0
+        ? '<p class="text-zinc-500 text-center py-8">No comments yet. Start the conversation!</p>'
+        : clip.comments.map(cm => `
+            <div class="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 flex items-start justify-between gap-2">
+              <div>
+                <span class="font-bold text-white">${escapeHtml(cm.user)}</span>
+                <p class="text-zinc-300 mt-0.5">${escapeHtml(filterSafeText(cm.text))}</p>
+              </div>
+            </div>
+          `).join('');
+    }
+
+    document.getElementById('closeCommentsBtn').addEventListener('click', () => document.getElementById('commentsModal').classList.add('hidden'));
+    document.getElementById('commentSubmitForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!requireAuth('post comments')) return;
+      const input = document.getElementById('commentInput');
+      const text = input.value.trim();
+      if (!text) return;
+      const clip = state.clips.find(c => c.id === activeCommentClipId);
+      if (clip) {
+        clip.comments.unshift({ id: 'cm_' + Date.now(), user: state.user.handle, text });
+        input.value = '';
+        saveState();
+        renderCommentsDrawer();
+        renderFeed();
+      }
+    });
+
+    // ---------- REPORT MODAL ----------
+    let reportTarget = { type: 'clip', id: null, reason: REPORT_REASONS[0] };
+    function openReportModal(type, id) {
+      reportTarget = { type, id, reason: REPORT_REASONS[0] };
+      document.getElementById('reportTargetText').textContent = type === 'live'
+        ? 'Reporting live stream (@aria_creates). Select a reason:'
+        : 'Select why you are reporting this clip. It will be hidden immediately.';
+      const container = document.getElementById('reportReasonsList');
+      container.innerHTML = REPORT_REASONS.map((r, idx) => `
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer text-xs text-zinc-200">
+          <input type="radio" name="reportReason" value="${escapeHtml(r)}" ${idx === 0 ? 'checked' : ''} class="accent-rose-500" />
+          <span>${escapeHtml(r)}</span>
+        </label>
+      `).join('');
+      document.getElementById('reportModal').classList.remove('hidden');
+    }
+
+    document.getElementById('closeReportModalBtn').addEventListener('click', () => document.getElementById('reportModal').classList.add('hidden'));
+    document.getElementById('submitReportBtn').addEventListener('click', () => {
+      const checked = document.querySelector('input[name="reportReason"]:checked');
+      const reason = checked ? checked.value : REPORT_REASONS[0];
+      state.reports.unshift({
+        id: 'rep_' + Date.now(),
+        targetType: reportTarget.type,
+        targetId: reportTarget.id,
+        reason,
+        at: new Date().toLocaleTimeString()
+      });
+      if (reportTarget.type === 'clip') {
+        state.clips = state.clips.filter(c => c.id !== reportTarget.id);
+      }
+      saveState();
+      document.getElementById('reportModal').classList.add('hidden');
+      renderFeed();
+      showToast('Report submitted & content hidden');
+    });
+
+    // ---------- DISCOVER / SEARCH ----------
+    function renderDiscover() {
+      const searchLabel = state.stackChoice.search === 'paid'
+        ? 'Algolia + Pinecone (Managed)'
+        : 'OpenSearch / Elasticsearch + Milvus / Qdrant';
+      document.getElementById('discoverEngineLabel').textContent = searchLabel;
+
+      const allTags = Array.from(new Set(state.clips.flatMap(c => c.tags)));
+      document.getElementById('trendingTagsContainer').innerHTML = allTags.map(tag => `
+        <button data-tag-pick="${escapeHtml(tag)}" class="px-3 py-1 rounded-full bg-zinc-950 hover:bg-rose-500/20 border border-zinc-800 hover:border-rose-500/40 text-xs font-medium text-cyan-300 transition">
+          ${escapeHtml(tag)}
+        </button>
+      `).join('');
+
+      const q = document.getElementById('discoverSearchInput').value.trim().toLowerCase();
+      const filtered = state.clips.filter(c => {
+        if (state.blockedUsers.includes(c.handle)) return false;
+        if (!q) return true;
+        return c.caption.toLowerCase().includes(q)
+          || c.handle.toLowerCase().includes(q)
+          || c.tags.some(t => t.toLowerCase().includes(q));
+      });
+
+      document.getElementById('discoverGrid').innerHTML = filtered.map(c => `
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-2.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-xs text-zinc-400 mb-1.5">
+              <span class="font-bold text-white">${escapeHtml(c.handle)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px]">${escapeHtml(c.filter)}</span>
+            </div>
+            <p class="text-sm text-zinc-200 font-medium">${escapeHtml(c.caption)}</p>
+            <p class="text-xs text-cyan-400 mt-1">${c.tags.map(escapeHtml).join(' ')}</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-zinc-800 text-xs text-zinc-400">
+            <span>${c.likes} likes · ${c.comments.length} comments</span>
+            <button data-jump-feed="true" class="text-rose-400 font-semibold hover:underline">Watch</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('discoverSearchInput').addEventListener('input', renderDiscover);
+    document.getElementById('trendingTagsContainer').addEventListener('click', e => {
+      const btn = e.target.closest('[data-tag-pick]');
+      if (btn) {
+        document.getElementById('discoverSearchInput').value = btn.dataset.tagPick;
+        renderDiscover();
+      }
+    });
+    document.getElementById('discoverGrid').addEventListener('click', e => {
+      if (e.target.closest('[data-jump-feed]')) switchTab('feed');
+    });
+
+    // ---------- STUDIO (EDITOR + AR FILTERS) ----------
+    function renderStudioControls() {
+      const editorName = state.stackChoice.editor === 'paid' ? 'Banuba / IMG.LY SDK' : 'FFmpegKit';
+      const arName = state.stackChoice.ar === 'paid' ? 'Snap Camera Kit / DeepAR' : 'ML Kit + ARKit/ARCore';
+      document.getElementById('studioEngineLabel').textContent = editorName + ' + ' + arName;
+
+      document.getElementById('arFilterButtons').innerHTML = AR_FILTERS.map(f => `
+        <button data-pick-filter="${f.id}" class="px-2.5 py-2 rounded-xl border text-xs font-semibold transition ${state.studio.filter === f.id ? 'bg-rose-500/20 border-rose-500 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'}">
+          ${escapeHtml(f.name)}
+        </button>
+      `).join('');
+
+      const activeFilter = AR_FILTERS.find(f => f.id === state.studio.filter);
+      document.getElementById('activeFilterLabel').textContent = activeFilter ? activeFilter.name : 'Clean';
+    }
+
+    document.getElementById('arFilterButtons').addEventListener('click', e => {
+      const btn = e.target.closest('[data-pick-filter]');
+      if (btn) {
+        state.studio.filter = btn.dataset.pickFilter;
+        renderStudioControls();
+      }
+    });
+
+    document.getElementById('trimSlider').addEventListener('input', e => {
+      state.studio.trim = Number(e.target.value);
+      document.getElementById('trimValueText').textContent = state.studio.trim + 's';
+    });
+
+    document.getElementById('speedSlider').addEventListener('input', e => {
+      state.studio.speed = Number(e.target.value);
+      document.getElementById('speedValueText').textContent = state.studio.speed + 'x';
+      document.getElementById('studioSpeedLabel').textContent = state.studio.speed + 'x';
+    });
+
+    document.getElementById('studioCaptionInput').addEventListener('input', e => {
+      state.studio.caption = e.target.value;
+      document.getElementById('studioCaptionPreview').textContent = e.target.value.trim() || 'Your caption preview appears here...';
+    });
+
+    document.getElementById('publishClipBtn').addEventListener('click', () => {
+      if (!requireAuth('publish clips')) return;
+      const caption = document.getElementById('studioCaptionInput').value.trim() || 'Fresh studio clip!';
+      const tagsRaw = document.getElementById('studioTagsInput').value.trim();
+      const tags = tagsRaw ? tagsRaw.split(/\s+/).map(t => t.startsWith('#') ? t : '#' + t) : ['#pulse'];
+      const sensitive = document.getElementById('studioSensitiveCheck').checked;
+      const beat = document.getElementById('studioBeatSelect').value;
+
+      state.clips.unshift({
+        id: 'c_' + Date.now(),
+        author: state.user.name,
+        handle: state.user.handle,
+        caption,
+        tags,
+        filter: state.studio.filter,
+        beat,
+        likes: 1,
+        liked: true,
+        saved: false,
+        following: true,
+        sensitive,
+        revealed: false,
+        palette: ['#ec4899', '#06b6d4'],
+        comments: []
+      });
+      saveState();
+      document.getElementById('studioCaptionInput').value = '';
+      document.getElementById('studioSensitiveCheck').checked = false;
+      showToast('Published to Feed!');
+      switchTab('feed');
+    });
+
+    // ---------- LIVE STREAM & CHAT ----------
+    function renderLiveChat() {
+      document.getElementById('liveEngineLabel').textContent = state.stackChoice.live === 'paid'
+        ? 'Agora + Stream (Managed)'
+        : 'WebRTC + LiveKit + Socket.io (Self-Hosted)';
+      document.getElementById('liveLikesCount').textContent = state.live.likes.toLocaleString();
+      document.getElementById('liveViewerCount').textContent = state.live.viewers.toLocaleString();
+      const box = document.getElementById('liveChatMessages');
+      box.innerHTML = state.live.messages.map(m => `
+        <div class="p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+          <span class="font-bold text-cyan-400">${escapeHtml(m.user)}:</span>
+          <span class="text-zinc-200 ml-1">${escapeHtml(filterSafeText(m.text))}</span>
+        </div>
+      `).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById('liveLikeBtn').addEventListener('click', () => {
+      state.live.likes++;
+      renderLiveChat();
+    });
+
+    document.getElementById('reportLiveBtn').addEventListener('click', () => openReportModal('live', 'live_room_1'));
+    document.getElementById('slowModeToggle').addEventListener('change', e => {
+      state.live.slowMode = e.target.checked;
+      showToast(state.live.slowMode ? 'Slow mode enabled (5s cooldown)' : 'Slow mode disabled');
+    });
+
+    document.getElementById('liveChatForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!requireAuth('chat in live streams')) return;
+      const now = Date.now();
+      if (state.live.slowMode && now - state.live.lastSentAt < 5000) {
+        showToast('Slow mode active: wait a few seconds');
+        return;
+      }
+      const input = document.getElementById('liveChatInput');
+      const text = input.value.trim();
+      if (!text) return;
+      state.live.lastSentAt = now;
+      state.live.messages.push({ user: state.user.handle, text });
+      input.value = '';
+      renderLiveChat();
+    });
+
+    // ---------- TECH STACK CONFIGURATOR ----------
+    function renderStack() {
+      const container = document.getElementById('stackLayersContainer');
+      const paidCount = Object.values(state.stackChoice).filter(v => v === 'paid').length;
+      const openCount = 5 - paidCount;
+
+      document.getElementById('stackMixMetric').textContent = `${paidCount} Managed / ${openCount} Self-Hosted`;
+      document.getElementById('stackSpeedMetric').textContent = paidCount >= 4 ? '2–4 Weeks (Fast)' : paidCount >= 2 ? '5–8 Weeks (Balanced)' : '10–14 Weeks (Custom)';
+      document.getElementById('stackCostMetric').textContent = openCount >= 4 ? 'Low Infra / High DevOps' : openCount >= 2 ? 'Balanced Hybrid' : 'Usage-Based / Higher';
+
+      container.innerHTML = STACK_LAYERS.map(item => {
+        const mode = state.stackChoice[item.id];
+        return `
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <p class="text-sm font-bold text-white">${escapeHtml(item.layer)}</p>
+              <p class="text-xs text-zinc-400">${escapeHtml(mode === 'paid' ? item.paidNote : item.openNote)}</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0 md:w-[460px]">
+              <button data-stack-layer="${item.id}" data-stack-mode="paid" class="text-left p-2.5 rounded-xl border text-xs transition ${mode === 'paid' ? 'bg-rose-500/15 border-rose-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'}">
+                <span class="block text-[10px] font-bold uppercase tracking-wider ${mode === 'paid' ? 'text-rose-400' : 'text-zinc-500'}">Paid / Managed</span>
+                <span class="font-medium">${escapeHtml(item.paid)}</span>
+              </button>
+              <button data-stack-layer="${item.id}" data-stack-mode="open" class="text-left p-2.5 rounded-xl border text-xs transition ${mode === 'open' ? 'bg-cyan-500/15 border-cyan-500 text-white' : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'}">
+                <span class="block text-[10px] font-bold uppercase tracking-wider ${mode === 'open' ? 'text-cyan-400' : 'text-zinc-500'}">Open-Source / Self-Hosted</span>
+                <span class="font-medium">${escapeHtml(item.open)}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('stackLayersContainer').addEventListener('click', e => {
+      const btn = e.target.closest('[data-stack-layer]');
+      if (btn) {
+        state.stackChoice[btn.dataset.stackLayer] = btn.dataset.stackMode;
+        saveState();
+        renderStack();
+      }
+    });
+
+    document.getElementById('presetPaidBtn').addEventListener('click', () => {
+      STACK_LAYERS.forEach(l => state.stackChoice[l.id] = 'paid');
+      saveState();
+      renderStack();
+    });
+    document.getElementById('presetOpenBtn').addEventListener('click', () => {
+      STACK_LAYERS.forEach(l => state.stackChoice[l.id] = 'open');
+      saveState();
+      renderStack();
+    });
+    document.getElementById('presetHybridBtn').addEventListener('click', () => {
+      state.stackChoice = { streaming: 'open', editor: 'paid', ar: 'paid', live: 'open', search: 'open' };
+      saveState();
+      renderStack();
+    });
+
+    // ---------- PROFILE ----------
+    function renderProfile() {
+      const isLogged = Boolean(state.user);
+      document.getElementById('profileAvatar').textContent = isLogged ? state.user.name.charAt(0).toUpperCase() : '?';
+      document.getElementById('profileName').textContent = isLogged ? state.user.name : 'Guest User';
+      document.getElementById('profileHandle').textContent = isLogged ? state.user.handle + ' · ' + state.user.email : 'Not logged in';
+      const myPosts = isLogged ? state.clips.filter(c => c.handle === state.user.handle) : [];
+      const savedPosts = state.clips.filter(c => c.saved);
+      document.getElementById('profilePostsCount').textContent = myPosts.length;
+      document.getElementById('profileSavedCount').textContent = savedPosts.length;
+      document.getElementById('profileBlockedCount').textContent = state.blockedUsers.length;
+
+      const authBtn = document.getElementById('profileAuthBtn');
+      authBtn.innerHTML = isLogged
+        ? '<i data-lucide="log-out" class="w-4 h-4"></i> Log Out'
+        : '<i data-lucide="log-in" class="w-4 h-4"></i> Log In';
+
+      document.getElementById('profileClipsGrid').innerHTML = savedPosts.length === 0
+        ? '<p class="text-xs text-zinc-500 col-span-full">No saved clips yet. Bookmark clips in the Feed or publish from Studio.</p>'
+        : savedPosts.map(c => `
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-3.5 space-y-1">
+              <p class="text-xs font-bold text-white">${escapeHtml(c.handle)}</p>
+              <p class="text-xs text-zinc-300">${escapeHtml(c.caption)}</p>
+            </div>
+          `).join('');
+      lucide.createIcons();
+    }
+
+    document.getElementById('profileSafetyBtn').addEventListener('click', openSafetyModal);
+    document.getElementById('profileAuthBtn').addEventListener('click', () => {
+      if (state.user) handleLogout();
+      else openAuthModal('login');
+    });
+
+    // ---------- SAFETY CENTER MODAL ----------
+    function openSafetyModal() {
+      document.getElementById('safeModeCheckbox').checked = state.safeMode;
+      document.getElementById('twoFactorCheckbox').checked = state.twoFactor;
+      document.getElementById('screenLimitSelect').value = String(state.screenLimitMin);
+      renderSafetyLists();
+      document.getElementById('safetyModal').classList.remove('hidden');
+    }
+
+    function renderSafetyLists() {
+      document.getElementById('blockedKeywordsList').innerHTML = state.blockedKeywords.map(kw => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-xs text-zinc-200">
+          ${escapeHtml(kw)}
+          <button data-remove-kw="${escapeHtml(kw)}" class="text-zinc-500 hover:text-rose-400">&times;</button>
+        </span>
+      `).join('');
+
+      document.getElementById('blockedUsersList').innerHTML = state.blockedUsers.length === 0
+        ? '<p class="text-zinc-500">No blocked accounts.</p>'
+        : state.blockedUsers.map(u => `
+            <div class="flex items-center justify-between p-2 rounded-lg bg-zinc-950 border border-zinc-800">
+              <span class="text-zinc-200 font-medium">${escapeHtml(u)}</span>
+              <button data-unblock-user="${escapeHtml(u)}" class="text-cyan-400 hover:underline font-semibold">Unblock</button>
+            </div>
+          `).join('');
+
+      document.getElementById('reportsCountLabel').textContent = state.reports.length;
+      document.getElementById('reportsHistoryList').innerHTML = state.reports.length === 0
+        ? '<p class="text-zinc-500">No reports submitted in this session.</p>'
+        : state.reports.slice(0, 5).map(r => `
+            <div class="p-2 rounded-lg bg-zinc-950 border border-zinc-800 flex justify-between">
+              <span>${escapeHtml(r.reason)}</span>
+              <span class="text-zinc-500">${escapeHtml(r.at)}</span>
+            </div>
+          `).join('');
+    }
+
+    document.getElementById('openSafetyBtn').addEventListener('click', openSafetyModal);
+    document.getElementById('closeSafetyModalBtn').addEventListener('click', () => document.getElementById('safetyModal').classList.add('hidden'));
+    document.getElementById('safeModeCheckbox').addEventListener('change', e => {
+      state.safeMode = e.target.checked;
+      saveState();
+      renderFeed();
+    });
+    document.getElementById('twoFactorCheckbox').addEventListener('change', e => {
+      state.twoFactor = e.target.checked;
+      saveState();
+      showToast(state.twoFactor ? '2FA enabled' : '2FA disabled');
+    });
+    document.getElementById('screenLimitSelect').addEventListener('change', e => {
+      state.screenLimitMin = Number(e.target.value);
+      saveState();
+    });
+    document.getElementById('addKeywordForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const input = document.getElementById('keywordInput');
+      const kw = input.value.trim().toLowerCase();
+      if (kw && !state.blockedKeywords.includes(kw)) {
+        state.blockedKeywords.push(kw);
+        input.value = '';
+        saveState();
+        renderSafetyLists();
+      }
+    });
+    document.getElementById('blockedKeywordsList').addEventListener('click', e => {
+      const btn = e.target.closest('[data-remove-kw]');
+      if (btn) {
+        state.blockedKeywords = state.blockedKeywords.filter(k => k !== btn.dataset.removeKw);
+        saveState();
+        renderSafetyLists();
+      }
+    });
+    document.getElementById('blockedUsersList').addEventListener('click', e => {
+      const btn = e.target.closest('[data-unblock-user]');
+      if (btn) {
+        state.blockedUsers = state.blockedUsers.filter(u => u !== btn.dataset.unblockUser);
+        saveState();
+        renderSafetyLists();
+        renderFeed();
+      }
+    });
+
+    // ---------- ANIMATION LOOP (FEED + STUDIO + LIVE CANVASES) ----------
+    let animTick = 0;
+    function drawScene(ctx, w, h, tick, filterId, c1, c2, speed = 1) {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillRect(0, 0, w, h);
+
+      const t = tick * 0.03 * speed;
+      for (let i = 0; i < 6; i++) {
+        const x = w / 2 + Math.cos(t + i * 1.1) * (w * 0.28);
+        const y = h / 2 + Math.sin(t * 1.3 + i * 0.9) * (h * 0.25);
+        const r = 28 + Math.sin(t + i) * 14;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(8, r), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fill();
+      }
+
+      // Simulated AR Face Mesh Ring
+      if (filterId !== 'clean') {
+        const cx = w / 2;
+        const cy = h * 0.42;
+        ctx.strokeStyle = filterId === 'cyber' ? '#f43f5e' : filterId === 'retro' ? '#f59e0b' : '#22d3ee';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 58 + Math.sin(t * 2) * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    function animate() {
+      animTick++;
+      document.querySelectorAll('.feed-canvas').forEach(canvas => {
+        const clip = state.clips.find(c => c.id === canvas.dataset.clipId);
+        if (!clip) return;
+        const ctx = canvas.getContext('2d');
+        drawScene(ctx, canvas.width, canvas.height, animTick, clip.filter, clip.palette[0], clip.palette[1], 1);
+      });
+
+      if (state.activeTab === 'create') {
+        const sc = document.getElementById('studioCanvas');
+        drawScene(sc.getContext('2d'), sc.width, sc.height, animTick, state.studio.filter, '#be123c', '#1e1b4b', state.studio.speed);
+      }
+
+      if (state.activeTab === 'live') {
+        const lc = document.getElementById('liveCanvas');
+        drawScene(lc.getContext('2d'), lc.width, lc.height, animTick, 'neon', '#0f172a', '#4c1d95', 1.2);
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // ---------- SESSION TIMER ----------
+    setInterval(() => {
+      state.sessionSeconds++;
+      const mm = String(Math.floor(state.sessionSeconds / 60)).padStart(2, '0');
+      const ss = String(state.sessionSeconds % 60).padStart(2, '0');
+      document.getElementById('sessionTimerText').textContent = `${mm}:${ss}`;
+      if (state.screenLimitMin > 0 && state.sessionSeconds === state.screenLimitMin * 60) {
+        showToast(`Screen time limit (${state.screenLimitMin}m) reached — take a quick break!`);
+      }
+    }, 1000);
+
+    document.getElementById('soundToggleBtn').addEventListener('click', toggleSound);
+
+    // ---------- INIT ----------
+    renderAuthHeader();
+    switchTab('feed');
+    requestAnimationFrame(animate);
+  </script>
+
+  <script>
+    // Backend API bridge (active when served over http/https by server.js)
+    (function() {
+      if (location.protocol === 'file:') return;
+      const TOKEN_KEY = 'pulse_jwt_token';
+      function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
+      function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} }
+      window.pulseApi = async function(path, opts = {}) {
+        const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+        const tok = getToken();
+        if (tok) headers['Authorization'] = 'Bearer ' + tok;
+        const res = await fetch(path, Object.assign({}, opts, { headers }));
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Request failed');
+        if (data.token) setToken(data.token);
+        return data;
+      };
+      window.pulseClearToken = () => setToken(null);
+    })();
+  </script>
+</body>
+</html>
